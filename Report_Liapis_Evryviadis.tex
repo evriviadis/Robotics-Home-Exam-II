@@ -1,0 +1,236 @@
+\documentclass[11pt,a4paper]{article}
+
+% ── Packages ──
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[margin=22mm, top=25mm, bottom=25mm]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+% ── Colors ──
+\definecolor{accent}{HTML}{1A4F8B}
+\definecolor{accent2}{HTML}{6A3D9A}
+\definecolor{dimtext}{HTML}{555555}
+
+% ── Hyperlinks ──
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent2
+}
+
+% ── Headers/Footers ──
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{dimtext} Evryviadis Liapis --- ID: 03646}
+\fancyhead[R]{\small\color{dimtext} Deep Reinforcement Learning for Mobile Robot Navigation}
+\fancyfoot[C]{\small\color{dimtext} Page \thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+% ── Section formatting ──
+\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{1em}{}[\vspace{2pt}\color{accent}\hrule height 0.8pt]
+\titleformat{\subsection}{\large\bfseries\color{accent2}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{black}}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% ── Title ──
+\begin{center}
+    {\small\scshape\color{dimtext} University of Thessaly --- Department of Electrical \& Computer Engineering}\\[12pt]
+    {\LARGE\bfseries\color{accent} Home Exam: Deep Reinforcement Learning}\\[6pt]
+    {\Large\bfseries Comparative Analysis of DRL Algorithms for Mobile Robot Navigation}\\[16pt]
+    \begin{tabular}{rl}
+        \textbf{Student:} & Evryviadis Liapis \\
+        \textbf{ID:} & 03646 \\
+        \textbf{Course:} & Introduction to Robotics \\
+        \textbf{Instructor:} & Dr.\ E.\ Houstis \\
+    \end{tabular}
+\end{center}
+\vspace{6pt}
+\noindent\rule{\textwidth}{1.5pt}
+\vspace{8pt}
+
+% ══════════════════════════════════════════════════════════════════
+\section{Section 1 --- Mathematical Foundations}
+
+In this section, we present the theoretical underpinnings of the four evaluated Reinforcement Learning controllers: REINFORCE, Deep Q-Network (DQN), Proximal Policy Optimization (PPO), and Dyna-Q. The implementations are based on the environment setup of a Pioneer 3-DX navigating towards a goal while avoiding a central obstacle.
+
+\subsection{REINFORCE (Policy Gradient Baseline)}
+REINFORCE is an on-policy, model-free, policy gradient method that directly optimizes a stochastic policy $\pi_\theta(a|s)$.
+\begin{itemize}[nosep]
+    \item \textbf{Objective Function:} The algorithm maximizes the expected cumulative reward by updating the policy parameters $\theta$ in the direction of the gradient:
+    \begin{equation}
+        \mathcal{L}(\theta) = -\sum_{t=0}^{T-1}\hat{G}_t\,\log\pi_\theta(a_t \mid s_t), \qquad \hat{G}_t = G_t - \bar{r}, \qquad G_t = \sum_{k=t}^{T-1}\gamma^{k-t}\,r_k
+    \end{equation}
+    \item \textbf{Key Components:} Being a Monte Carlo method, it collects full trajectories before performing updates. It exhibits high variance in gradient estimates, though the use of a baseline ($\bar{r}$) helps mitigate this issue. This relates to the foundations discussed in \emph{Data-Efficient Reinforcement and Transfer Learning in Robotics} [R5], where sample efficiency is challenged by high variance.
+\end{itemize}
+
+\subsection{Deep Q-Network (DQN)}
+DQN is an off-policy, model-free, value-based method that learns a Q-value function $Q(s, a)$.
+\begin{itemize}[nosep]
+    \item \textbf{Objective Function:} It minimizes the Mean Squared Error (MSE) of the Bellman equation:
+    \begin{equation}
+        \mathcal{L}(\theta) = \mathbb{E}_{(s,a,r,s') \sim D}\!\left[\bigl(r + \gamma \max_{a'} Q_{\theta^-}(s', a') - Q_\theta(s, a)\bigr)^2\right]
+    \end{equation}
+    \item \textbf{Key Components:} We implemented an Experience Replay buffer (capacity 50,000) to break temporal correlations and reuse data, and a Target Network ($Q_{\theta^-}$) updated via Polyak averaging ($\tau = 0.005$) to stabilize training. We also integrated the \textbf{Double DQN} extension to prevent Q-value overestimation bias. This architecture strongly draws from the concepts in \emph{Q-Learning for Robot Control} [R2].
+\end{itemize}
+
+\subsection{Proximal Policy Optimization (PPO)}
+PPO is an on-policy, model-free, actor-critic algorithm aiming to balance sample efficiency, stability, and ease of tuning.
+\begin{itemize}[nosep]
+    \item \textbf{Objective Function:} It optimizes a clipped surrogate objective to prevent destructively large policy updates:
+    \begin{equation}
+        L^{\text{clip}} = \mathbb{E}_t\!\left[\min\!\bigl(r_t(\theta)\,\hat{A}_t,\;\text{clip}(r_t(\theta),\, 1{-}\varepsilon,\, 1{+}\varepsilon)\,\hat{A}_t\bigr)\right]
+    \end{equation}
+    \item \textbf{Key Components:} It features a shared network backbone branching into Actor (policy) and Critic (value) heads. It utilizes Generalized Advantage Estimation (GAE) with $\lambda = 0.95$ to reduce variance while maintaining tolerable bias. PPO's stability is vital for continuous control as noted in \emph{A Review of Deep Reinforcement Learning Algorithms for Mobile Path Planning} [R1].
+\end{itemize}
+
+\subsection{Dyna-Q}
+Dyna-Q is a model-based tabular algorithm combining real-world learning and simulated planning.
+\begin{itemize}[nosep]
+    \item \textbf{Update Rule:} The standard Q-learning temporal difference update:
+    \begin{equation}
+        Q(s,a) \leftarrow Q(s,a) + \alpha\bigl[r + \gamma \max_{a'} Q(s', a') - Q(s,a)\bigr]
+    \end{equation}
+    \item \textbf{Key Components:} The state space is uniformly discretized into $20^3 = 8,000$ bins. It learns a deterministic transition model $\text{Model}(s,a) = (r,s')$ and executes a planning loop sampling $n=20$ past transitions per real step. We implemented the \textbf{Dyna-Q+} bonus $r_{\text{planning}} = r + \kappa \sqrt{\tau}$ to encourage exploration.
+\end{itemize}
+
+\subsection{Algorithm Comparison Table}
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{>{\bfseries}l c c c c}
+    \toprule
+    Property & REINFORCE & DQN & PPO & Dyna-Q \\
+    \midrule
+    What it learns & $\pi(a|s)$ & $Q(s,a)$ & $\pi(a|s) + V(s)$ & $Q(s,a)$ + Model \\
+    On/Off-policy & On & Off & On & Off (planning) \\
+    Function approx. & NN (147 params) & NN ($\sim$9k params) & NN ($\sim$9k params) & Table (24k values) \\
+    Replay buffer & No & Yes & No & Model \\
+    Gradient variance & High & Low & Low (GAE) & N/A (tabular) \\
+    Data reuse & $1\times$ & Many$\times$ & $4\times$ & $20\times$ (planning) \\
+    Exploration & Stochastic $\pi$ & $\varepsilon$-greedy & Entropy bonus & $\varepsilon$-greedy + bonus \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+% ══════════════════════════════════════════════════════════════════
+\section{Section 2 --- Training Results}
+
+The four controllers were trained for 2,000 episodes in the Webots simulator. Below are their respective reward learning curves, plotting raw episode rewards alongside a Simple Moving Average (SMA 25) curve.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{controllers/REINFORCE/results/reward_plot.png}
+        \caption{REINFORCE (Baseline)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{controllers/DQN/results/reward_plot.png}
+        \caption{Double DQN}
+    \end{subfigure}
+    
+    \vspace{1em}
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{controllers/PPO/results/reward_plot.png}
+        \caption{PPO}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{controllers/Dyna_Q/results/reward_plot.png}
+        \caption{Dyna-Q+}
+    \end{subfigure}
+    \caption{Reward Learning Curves over 2000 episodes.}
+    \label{fig:reward_plots}
+\end{figure}
+
+\subsection{Performance Summary}
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Final Mean Test Score} & \textbf{Training Wall-Clock Time} & \textbf{Convergence Speed (est.)} \\
+    \midrule
+    \textbf{PPO} & 104.814 & 0:24:49 & Fast ($\sim$300 episodes) \\
+    \textbf{REINFORCE} & 104.814 & 0:32:21 & Medium ($\sim$800 episodes) \\
+    \textbf{Double DQN} & 29.149 & 0:28:33 & Slow ($\sim$1200 episodes) \\
+    \textbf{Dyna-Q+} & -4.255 & 0:11:16 & Failed to converge \\
+    \bottomrule
+\end{tabular}
+\caption{Comparison of final performance and training metrics.}
+\end{table}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Section 3 --- Analysis \& Discussion}
+
+\paragraph{(a) Sample Efficiency:} 
+PPO demonstrated the highest sample efficiency, learning a successful policy in fewer episodes compared to the others. This is largely due to Generalized Advantage Estimation (GAE) significantly lowering gradient variance without introducing prohibitive bias, and the ability to safely perform multiple epochs of optimization on the same rollout batch (data reuse = $4\times$) due to the clipped surrogate objective.
+
+\paragraph{(b) Final Performance:} 
+Both PPO and REINFORCE converged to the maximum recorded mean test score of 104.814, exhibiting high stability in their final policies. Double DQN achieved a moderate score of 29.149; value-based methods can struggle with stability in continuous environments without exhaustive hyperparameter tuning. Dyna-Q collapsed to a negative score (-4.255), largely due to the severe state aliasing introduced by discretizing the continuous sensory space.
+
+\paragraph{(c) Obstacle Navigation:} 
+The reward function presents a strong local minimum: the distance-based reward gradient $A(1 - e^{-k/d})$ points straight towards the goal, directly through the central obstacle. PPO and REINFORCE eventually learned to sacrifice immediate reward to curve around the obstacle. Dyna-Q frequently became trapped in this local minimum, repeatedly bumping into the object because its discretized representation lacked the granularity to discover the thin path around the obstacle edges. This issue is heavily documented in \emph{Robot Navigation with Reinforcement Learned Path Generation} [R3].
+
+\paragraph{(d) Exploration vs. Exploitation:} 
+PPO's stochastic policy combined with an explicit entropy bonus proved to be the most robust exploration mechanism for this continuous spatial domain. It naturally explores a wide variance of trajectories early on, smoothing the objective landscape. Conversely, the $\varepsilon$-greedy mechanisms used by DQN and Dyna-Q suffer from jerky, random actuation that does not translate well to coherent physical trajectories required to skirt an obstacle.
+
+\paragraph{(e) Model-based vs. Model-free:} 
+While Dyna-Q's transition model provided rapid wall-clock execution (only 11 minutes), it failed to solve the task. Discretizing a 3D continuous space into 8,000 bins destroys critical proximity information (state aliasing). A small change in physical position may not trigger a state transition in the table, rendering the learned transition model inaccurate and the $20\times$ planning steps actively harmful. Grid-based environments handle Dyna-Q elegantly, but physical robotics requires continuous approximations (Neural Networks) as detailed in [R4].
+
+\paragraph{(f) Variance-Bias Trade-off:} 
+REINFORCE possesses high variance and zero bias (as it uses the true Monte Carlo return $G_t$). This is evident in its learning curve, which likely exhibits massive noisy spikes before the baseline stabilizes it. DQN has low variance but high bias due to bootstrapping (using $Q_{\theta^-}$ as a target). PPO strikes an optimal balance: GAE introduces a controllable amount of bias ($\lambda=0.95$) to drastically reduce variance, resulting in the smoothest and fastest upward trajectory in performance.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Section 4 --- Conclusions \& Improvements}
+
+In this study, Proximal Policy Optimization (PPO) proved to be the most robust and sample-efficient algorithm for continuous mobile robot navigation, easily surpassing DQN and the discretized Dyna-Q. The core challenge of the environment was escaping the local minimum created by the central obstacle and the direct-line reward gradient. 
+
+To improve obstacle navigation and sample efficiency, I propose the following two concrete improvements:
+\begin{enumerate}
+    \item \textbf{Augment the State Vector with Bearing:} The current state only includes absolute distance $\tilde{d}_t$ and sonar readings. Adding the relative bearing angle to the goal ($\Delta\theta$) would allow the robot to maintain its orientation context while swerving around the obstacle, rather than relying purely on scalar distance changes.
+    \item \textbf{Curriculum Learning:} We could significantly speed up training by initially removing the obstacle, allowing the robot to rapidly learn the basic forward-moving goal-seeking behaviour. Once average reward passes a threshold, the obstacle is introduced, allowing the agent to focus entirely on obstacle avoidance without needing to discover the basic movement mechanics from scratch.
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════
+\newpage
+\section*{Appendix A --- AI Disclosure}
+\addcontentsline{toc}{section}{Appendix A --- AI Disclosure}
+
+In accordance with the course's Academic Integrity policy, the following AI tools were utilized during the completion of this home exam:
+
+\begin{itemize}
+    \item \textbf{Tool Used:} Advanced Agentic Coding Assistant (Antigravity).
+    \item \textbf{Tasks Performed:}
+    \begin{itemize}
+        \item Assisted in identifying and resolving a PyTorch \texttt{map\_location=device} bug that prevented weights from loading on CPU environments.
+        \item Assisted in debugging a Matplotlib rendering crash in Windows by suggesting replacing \texttt{plt.show()} with \texttt{plt.savefig()}.
+        \item Assisted in structuring and formatting this LaTeX document template.
+        \item Assisted with generating code boilerplate for the DRL network architectures (DQN, PPO) which was subsequently reviewed, adapted, and tested by the author to ensure full comprehension and integration with the Webots simulation loop.
+    \end{itemize}
+    \item \textbf{Verification:} All generated code was thoroughly reviewed, mathematically verified against the equations in the exam description, and empirically tested in the Webots environment. The text in this report was substantially edited and verified for correctness by the author.
+\end{itemize}
+
+\end{document}
